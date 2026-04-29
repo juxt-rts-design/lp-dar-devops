@@ -1,0 +1,668 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LP-DAR Platform</title>
+<style>
+*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+[data-theme="dark"] {
+    --bg:        #0d1117;
+    --bg2:       #161b22;
+    --bg3:       #1c2128;
+    --border:    #30363d;
+    --border2:   #21262d;
+    --text:      #e6edf3;
+    --text2:     #8b949e;
+    --text3:     #6e7681;
+}
+[data-theme="light"] {
+    --bg:        #f6f8fa;
+    --bg2:       #ffffff;
+    --bg3:       #f0f2f5;
+    --border:    #d0d7de;
+    --border2:   #e1e4e8;
+    --text:      #1f2328;
+    --text2:     #656d76;
+    --text3:     #8c959f;
+}
+:root {
+    --blue:      #2f81f7;
+    --blue-dim:  #1f6feb;
+    --blue-glow: rgba(47,129,247,.15);
+    --green:     #3fb950;
+    --red:       #f85149;
+    --red-dim:   rgba(248,81,73,.12);
+}
+
+body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    min-height: 100vh;
+    transition: background .3s, color .3s;
+}
+
+/* ── TOPBAR ── */
+.topbar {
+    background: var(--bg2);
+    border-bottom: 1px solid var(--border);
+    padding: 0 28px;
+    height: 54px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 200;
+}
+.topbar-left { display: flex; align-items: center; gap: 12px; }
+.logo-text { font-size: 15px; font-weight: 700; color: var(--text); }
+.logo-text span { color: var(--blue); }
+.version-badge {
+    font-size: 10px; font-weight: 600; color: var(--blue);
+    background: var(--blue-glow); border: 1px solid rgba(47,129,247,.3);
+    padding: 2px 8px; border-radius: 4px; letter-spacing: .5px;
+}
+
+/* Horloge */
+.clock {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text2);
+    font-family: 'Courier New', monospace;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    padding: 5px 12px;
+    border-radius: 6px;
+    letter-spacing: 1px;
+}
+.clock svg { width: 14px; height: 14px; stroke: var(--blue); fill: none; stroke-width: 2; stroke-linecap: round; }
+#clock-time { color: var(--text); }
+
+.topbar-right { display: flex; align-items: center; gap: 8px; }
+.status-pill { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--green); font-weight: 600; margin-right: 4px; }
+.dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); animation: pulse 2s ease-in-out infinite; }
+
+.svc-links { display: flex; gap: 4px; }
+.svc-link {
+    font-size: 11px; font-weight: 600; color: var(--text2);
+    text-decoration: none; padding: 4px 10px;
+    border-radius: 6px; border: 1px solid var(--border);
+    background: var(--bg3); transition: color .15s, border-color .15s, background .15s;
+}
+.svc-link:hover { color: var(--blue); border-color: var(--blue); background: var(--blue-glow); }
+
+/* Icon buttons */
+.icon-btn {
+    position: relative;
+    width: 34px; height: 34px; border-radius: 6px;
+    border: 1px solid var(--border); background: var(--bg3);
+    color: var(--text2); cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: border-color .15s, background .15s;
+}
+.icon-btn:hover { border-color: var(--blue); background: var(--blue-glow); }
+.icon-btn svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Notif badge */
+.notif-badge {
+    position: absolute; top: -5px; right: -5px;
+    background: var(--red); color: #fff;
+    font-size: 9px; font-weight: 800;
+    width: 16px; height: 16px; border-radius: 50%;
+    display: none; align-items: center; justify-content: center;
+    border: 2px solid var(--bg2);
+}
+.notif-badge.show { display: flex; }
+
+/* Notif dropdown */
+.notif-wrap { position: relative; }
+.notif-dropdown {
+    position: absolute; top: calc(100% + 10px); right: 0;
+    width: 300px;
+    background: var(--bg2); border: 1px solid var(--border);
+    border-radius: 10px; box-shadow: 0 8px 32px rgba(0,0,0,.4);
+    z-index: 300; display: none; overflow: hidden;
+}
+.notif-dropdown.open { display: block; }
+.notif-header {
+    padding: 11px 14px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+}
+.notif-title { font-size: 12px; font-weight: 700; color: var(--text); }
+.notif-clear { font-size: 11px; color: var(--blue); cursor: pointer; background: none; border: none; font-weight: 600; }
+.notif-list { max-height: 260px; overflow-y: auto; }
+.notif-item {
+    padding: 10px 14px; border-bottom: 1px solid var(--border2);
+    display: flex; align-items: flex-start; gap: 10px;
+    animation: fadeIn .2s ease;
+}
+.notif-item:last-child { border-bottom: none; }
+.ndot { width: 7px; height: 7px; border-radius: 50%; margin-top: 4px; flex-shrink: 0; }
+.ndot.add { background: var(--green); }
+.ndot.del { background: var(--red); }
+.notif-text { font-size: 12px; color: var(--text); line-height: 1.5; }
+.notif-time { font-size: 10px; color: var(--text3); margin-top: 1px; }
+.notif-empty { padding: 20px; text-align: center; font-size: 12px; color: var(--text3); }
+
+/* ── PAGE ── */
+.page { max-width: 1100px; margin: 0 auto; padding: 26px 24px; }
+.page-header { margin-bottom: 22px; padding-bottom: 16px; border-bottom: 1px solid var(--border2); }
+.page-title { font-size: 20px; font-weight: 700; color: var(--text); letter-spacing: -.4px; margin-bottom: 3px; }
+.page-sub { font-size: 13px; color: var(--text2); }
+
+/* ── STATS ── */
+.stats-row { display: grid; grid-template-columns: repeat(3,1fr); gap: 12px; margin-bottom: 20px; }
+.stat-card { background: var(--bg2); border: 1px solid var(--border); border-radius: 8px; padding: 15px 18px; }
+.stat-label { font-size: 10px; font-weight: 700; color: var(--text3); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 5px; }
+.stat-value { font-size: 26px; font-weight: 800; color: var(--text); line-height: 1; }
+.stat-value.blue { color: var(--blue); }
+.stat-desc { font-size: 11px; color: var(--text3); margin-top: 3px; }
+
+/* ── LAYOUT ── */
+.layout { display: grid; grid-template-columns: 300px 1fr; gap: 14px; margin-bottom: 14px; align-items: start; }
+@media(max-width:768px){ .layout { grid-template-columns: 1fr; } .stats-row { grid-template-columns: 1fr; } }
+
+/* ── PANEL ── */
+.panel { background: var(--bg2); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.panel-header {
+    padding: 12px 16px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+}
+.panel-title { font-size: 13px; font-weight: 700; color: var(--text); }
+.panel-badge {
+    font-size: 10px; font-weight: 700; color: var(--text2);
+    background: var(--bg3); border: 1px solid var(--border);
+    padding: 2px 8px; border-radius: 4px;
+}
+.panel-body { padding: 16px; }
+
+/* ── SEARCH ── */
+.search-wrap {
+    position: relative;
+    margin-bottom: 12px;
+}
+.search-wrap svg {
+    position: absolute; left: 10px; top: 50%; transform: translateY(-50%);
+    width: 14px; height: 14px; stroke: var(--text3); fill: none;
+    stroke-width: 2; stroke-linecap: round;
+}
+.search-input {
+    width: 100%; padding: 8px 12px 8px 32px;
+    background: var(--bg); border: 1px solid var(--border);
+    border-radius: 6px; color: var(--text); font-size: 13px;
+    outline: none; transition: border-color .15s, box-shadow .15s;
+}
+.search-input:focus {
+    border-color: var(--blue);
+    box-shadow: 0 0 0 3px var(--blue-glow);
+}
+
+/* ── FORM ── */
+.field { margin-bottom: 12px; }
+.field label { display: block; font-size: 10px; font-weight: 700; color: var(--text2); text-transform: uppercase; letter-spacing: .8px; margin-bottom: 5px; }
+.field input, .field select {
+    width: 100%; padding: 9px 12px;
+    background: var(--bg); border: 1px solid var(--border);
+    border-radius: 6px; color: var(--text); font-size: 13px;
+    outline: none; transition: border-color .15s, box-shadow .15s; appearance: none;
+}
+.field input:focus, .field select:focus { border-color: var(--blue); box-shadow: 0 0 0 3px var(--blue-glow); }
+.field select {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%238b949e' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 12px center; padding-right: 32px; cursor: pointer;
+}
+.btn-primary {
+    width: 100%; padding: 10px; background: var(--blue); color: #fff;
+    border: none; border-radius: 6px; font-size: 13px; font-weight: 700;
+    cursor: pointer; transition: background .15s; margin-top: 2px;
+}
+.btn-primary:hover { background: var(--blue-dim); }
+.toast {
+    display: none; align-items: center; gap: 8px; margin-top: 10px;
+    padding: 8px 13px; background: rgba(63,185,80,.1);
+    border: 1px solid rgba(63,185,80,.3); border-radius: 6px;
+    font-size: 12px; color: var(--green); font-weight: 600;
+}
+.toast.show { display: flex; }
+
+/* ── TABLE ── */
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+thead tr { border-bottom: 1px solid var(--border); }
+thead th { padding: 9px 14px; text-align: left; font-size: 10px; font-weight: 700; color: var(--text3); text-transform: uppercase; letter-spacing: 1px; }
+tbody tr { border-bottom: 1px solid var(--border2); transition: background .12s; }
+tbody tr:last-child { border-bottom: none; }
+tbody tr:hover { background: var(--bg3); }
+tbody td { padding: 10px 14px; color: var(--text); vertical-align: middle; }
+.td-id { font-family: 'Courier New', monospace; font-size: 11px; color: var(--text3); font-weight: 700; }
+.td-name { font-weight: 600; }
+.td-filiere {
+    font-size: 11px; font-weight: 700; color: var(--blue);
+    background: var(--blue-glow); border: 1px solid rgba(47,129,247,.2);
+    padding: 3px 9px; border-radius: 4px; display: inline-block;
+}
+.btn-delete {
+    padding: 4px 11px; background: transparent;
+    border: 1px solid var(--border); border-radius: 6px;
+    color: var(--text3); font-size: 11px; font-weight: 600;
+    cursor: pointer; transition: background .15s, color .15s, border-color .15s;
+}
+.btn-delete:hover { background: var(--red-dim); color: var(--red); border-color: var(--red); }
+.empty-row td { text-align: center; padding: 32px; color: var(--text3); font-size: 13px; }
+.hidden { display: none !important; }
+
+/* ── HISTORIQUE ── */
+.histo-panel { margin-top: 14px; }
+.tag-ajout {
+    font-size: 10px; font-weight: 700; letter-spacing: .5px;
+    color: var(--green); background: rgba(63,185,80,.12);
+    border: 1px solid rgba(63,185,80,.3); padding: 2px 8px; border-radius: 4px;
+}
+.tag-supp {
+    font-size: 10px; font-weight: 700; letter-spacing: .5px;
+    color: var(--red); background: var(--red-dim);
+    border: 1px solid rgba(248,81,73,.3); padding: 2px 8px; border-radius: 4px;
+}
+.td-time { font-family: 'Courier New', monospace; font-size: 11px; color: var(--text3); }
+
+/* ── FOOTER ── */
+.footer {
+    margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--border2);
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 11px; color: var(--text3);
+}
+
+@keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.4;transform:scale(1.5)} }
+@keyframes fadeIn { from{opacity:0;transform:translateY(4px)} to{opacity:1;transform:translateY(0)} }
+.fade-in { animation: fadeIn .2s ease both; }
+</style>
+</head>
+<body>
+
+<!-- TOPBAR -->
+<nav class="topbar">
+    <div class="topbar-left">
+        <span class="logo-text">LP-DAR <span>Platform JUXT-RTS</span></span>
+        <span class="version-badge">DevOps v1.0</span>
+        <!-- Horloge -->
+        <div class="clock">
+            <svg viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="9"/>
+                <path d="M12 7v5l3 3"/>
+            </svg>
+            <span id="clock-time">00:00:00</span>
+        </div>
+    </div>
+    <div class="topbar-right">
+        <div class="status-pill"><span class="dot"></span> Tous les services UP</div>
+        <div class="svc-links">
+            <a class="svc-link" href="http://192.168.159.129:9091" target="_blank">Prometheus</a>
+            <a class="svc-link" href="http://192.168.159.129:3000" target="_blank">Grafana</a>
+            <a class="svc-link" href="http://192.168.159.129:8080" target="_blank">Jenkins</a>
+        </div>
+
+        <!-- Notifications -->
+        <div class="notif-wrap">
+            <button class="icon-btn" onclick="toggleNotif()" title="Notifications">
+                <!-- Bell SVG -->
+                <svg viewBox="0 0 24 24">
+                    <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+                    <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+                </svg>
+                <span class="notif-badge" id="notif-badge"></span>
+            </button>
+            <div class="notif-dropdown" id="notif-dropdown">
+                <div class="notif-header">
+                    <span class="notif-title">Notifications</span>
+                    <button class="notif-clear" onclick="clearNotifs()">Tout effacer</button>
+                </div>
+                <div class="notif-list" id="notif-list">
+                    <div class="notif-empty">Aucune notification</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Theme toggle -->
+        <button class="icon-btn" onclick="toggleTheme()" id="theme-btn" title="Changer le thème">
+            <!-- Sun SVG (mode jour) -->
+            <svg id="icon-sun" viewBox="0 0 24 24" style="display:none">
+                <circle cx="12" cy="12" r="5"/>
+                <path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/>
+            </svg>
+            <!-- Moon SVG (mode nuit) -->
+            <svg id="icon-moon" viewBox="0 0 24 24">
+                <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+            </svg>
+        </button>
+    </div>
+</nav>
+
+<!-- PAGE -->
+<div class="page">
+    <div class="page-header">
+        <div class="page-title">Gestion des Étudiants</div>
+        <div class="page-sub">API REST — Métriques envoyées à Prometheus en temps réel</div>
+    </div>
+
+    <!-- STATS -->
+    <div class="stats-row">
+        <div class="stat-card">
+            <div class="stat-label">Total étudiants</div>
+            <div class="stat-value blue" id="stat-total">0</div>
+            <div class="stat-desc">Enregistrés dans le système</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-label">Filière DAR-A</div>
+            <div class="stat-value" id="stat-dara">0</div>
+            <div class="stat-desc">Étudiants DAR-A</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-label">Filière DAR-B</div>
+            <div class="stat-value" id="stat-darb">0</div>
+            <div class="stat-desc">Étudiants DAR-B</div>
+        </div>
+    </div>
+
+    <!-- LAYOUT -->
+    <div class="layout">
+        <!-- FORM -->
+        <div class="panel">
+            <div class="panel-header">
+                <span class="panel-title">Nouvel étudiant</span>
+                <span class="panel-badge">POST /api/etudiants</span>
+            </div>
+            <div class="panel-body">
+                <div class="field">
+                    <label>Nom</label>
+                    <input type="text" id="nom" placeholder=" " autocomplete="off">
+                </div>
+                <div class="field">
+                    <label>Prénom</label>
+                    <input type="text" id="prenom" placeholder=" " autocomplete="off">
+                </div>
+                <div class="field">
+                    <label>Filière</label>
+                    <select id="filiere">
+                        <option value="DAR-A">DAR-A</option>
+                        <option value="DAR-B">DAR-B</option>
+                    </select>
+                </div>
+                <button class="btn-primary" onclick="ajouterEtudiant()">Ajouter l'étudiant</button>
+                <div class="toast" id="toast">Étudiant ajouté — Grafana mis à jour</div>
+            </div>
+        </div>
+
+        <!-- TABLE -->
+        <div class="panel">
+            <div class="panel-header">
+                <span class="panel-title">Registre des étudiants</span>
+                <span class="panel-badge" id="badge-count">0 entrée</span>
+            </div>
+            <!-- SEARCH -->
+            <div style="padding: 12px 14px 0;">
+                <div class="search-wrap">
+                    <svg viewBox="0 0 24 24">
+                        <circle cx="11" cy="11" r="8"/>
+                        <path d="M21 21l-4.35-4.35"/>
+                    </svg>
+                    <input class="search-input" type="text" id="search"
+                        placeholder="Rechercher un étudiant..."
+                        oninput="filtrerEtudiants()">
+                </div>
+            </div>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>#ID</th>
+                            <th>Nom</th>
+                            <th>Prénom</th>
+                            <th>Filière</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tbody"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- HISTORIQUE -->
+    <div class="panel histo-panel">
+        <div class="panel-header">
+            <span class="panel-title">Historique des actions</span>
+            <span class="panel-badge" id="histo-badge">0 action</span>
+        </div>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Heure</th>
+                        <th>Date</th>
+                        <th>Action</th>
+                        <th>Étudiant</th>
+                        <th>Filière</th>
+                    </tr>
+                </thead>
+                <tbody id="histo-tbody"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="footer">
+        <span>LP-DAR Platform — Infrastructure DevOps © 2026</span>
+        <span>GET · POST · DELETE /api/etudiants</span>
+    </div>
+</div>
+
+<script>
+// ── HORLOGE ──
+function updateClock() {
+    const now = new Date();
+    const h = String(now.getHours()).padStart(2,'0');
+    const m = String(now.getMinutes()).padStart(2,'0');
+    const s = String(now.getSeconds()).padStart(2,'0');
+    document.getElementById('clock-time').textContent = `${h}:${m}:${s}`;
+}
+updateClock();
+setInterval(updateClock, 1000);
+
+// ── THEME ──
+function toggleTheme() {
+    const html = document.documentElement;
+    const sun  = document.getElementById('icon-sun');
+    const moon = document.getElementById('icon-moon');
+    if (html.getAttribute('data-theme') === 'dark') {
+        html.setAttribute('data-theme', 'light');
+        sun.style.display  = 'block';
+        moon.style.display = 'none';
+    } else {
+        html.setAttribute('data-theme', 'dark');
+        sun.style.display  = 'none';
+        moon.style.display = 'block';
+    }
+}
+
+// ── NOTIFICATIONS ──
+let notifications = [];
+let unread = 0;
+let notifOpen = false;
+
+function toggleNotif() {
+    notifOpen = !notifOpen;
+    document.getElementById('notif-dropdown').classList.toggle('open', notifOpen);
+    if (notifOpen) { unread = 0; updateBadge(); }
+}
+
+function updateBadge() {
+    const badge = document.getElementById('notif-badge');
+    if (unread > 0) {
+        badge.textContent = unread > 9 ? '9+' : unread;
+        badge.classList.add('show');
+    } else {
+        badge.classList.remove('show');
+    }
+}
+
+function addNotification(action, nom, filiere) {
+    const heure = new Date().toLocaleTimeString('fr-FR');
+    notifications.unshift({ action, nom, filiere, heure });
+    if (!notifOpen) { unread++; updateBadge(); }
+    renderNotifs();
+}
+
+function renderNotifs() {
+    const list = document.getElementById('notif-list');
+    if (notifications.length === 0) {
+        list.innerHTML = '<div class="notif-empty">Aucune notification</div>';
+        return;
+    }
+    list.innerHTML = notifications.slice(0,10).map(n => `
+        <div class="notif-item">
+            <span class="ndot ${n.action === 'AJOUT' ? 'add' : 'del'}"></span>
+            <div>
+                <div class="notif-text">
+                    <strong>${n.action === 'AJOUT' ? 'Ajout' : 'Suppression'}</strong>
+                    — ${n.nom} (${n.filiere})
+                </div>
+                <div class="notif-time">${n.heure}</div>
+            </div>
+        </div>
+    `).join('');
+}
+
+function clearNotifs() {
+    notifications = []; unread = 0;
+    updateBadge(); renderNotifs();
+}
+
+document.addEventListener('click', e => {
+    if (!e.target.closest('.notif-wrap')) {
+        notifOpen = false;
+        document.getElementById('notif-dropdown').classList.remove('open');
+    }
+});
+
+// ── ETUDIANTS ──
+let tousEtudiants = [];
+
+async function chargerEtudiants() {
+    const res  = await fetch('/api/etudiants');
+    const data = await res.json();
+    tousEtudiants = data.data;
+    const n = data.count;
+
+    document.getElementById('stat-total').textContent = n;
+    document.getElementById('stat-dara').textContent  = tousEtudiants.filter(e => e.filiere === 'DAR-A').length;
+    document.getElementById('stat-darb').textContent  = tousEtudiants.filter(e => e.filiere === 'DAR-B').length;
+    document.getElementById('badge-count').textContent = n + (n > 1 ? ' entrées' : ' entrée');
+
+    filtrerEtudiants();
+}
+
+function filtrerEtudiants() {
+    const q = document.getElementById('search').value.trim().toLowerCase();
+    const liste = q
+        ? tousEtudiants.filter(e =>
+            e.nom.toLowerCase().includes(q) ||
+            e.prenom.toLowerCase().includes(q) ||
+            e.filiere.toLowerCase().includes(q))
+        : tousEtudiants;
+
+    const tbody = document.getElementById('tbody');
+    tbody.innerHTML = '';
+
+    if (liste.length === 0) {
+        tbody.innerHTML = `<tr class="empty-row"><td colspan="5">${
+            q ? 'Aucun résultat pour "' + q + '"' : 'Aucun étudiant — utilisez le formulaire'
+        }</td></tr>`;
+        return;
+    }
+
+    liste.forEach(e => {
+        const tr = document.createElement('tr');
+        tr.className = 'fade-in';
+        tr.innerHTML = `
+            <td><span class="td-id">${String(e.id).padStart(3,'0')}</span></td>
+            <td><span class="td-name">${e.nom}</span></td>
+            <td>${e.prenom}</td>
+            <td><span class="td-filiere">${e.filiere}</span></td>
+            <td><button class="btn-delete" onclick="supprimerEtudiant(${e.id}, this, '${e.prenom} ${e.nom}', '${e.filiere}')">Supprimer</button></td>
+        `;
+        tbody.appendChild(tr);
+    });
+}
+
+async function chargerHistorique() {
+    const res  = await fetch('/api/historique');
+    const data = await res.json();
+    const list = data.data;
+
+    document.getElementById('histo-badge').textContent = list.length + (list.length > 1 ? ' actions' : ' action');
+
+    const tbody = document.getElementById('histo-tbody');
+    tbody.innerHTML = '';
+    if (list.length === 0) {
+        tbody.innerHTML = `<tr class="empty-row"><td colspan="5">Aucune action enregistrée</td></tr>`;
+        return;
+    }
+    list.forEach(h => {
+        const tr = document.createElement('tr');
+        tr.className = 'fade-in';
+        tr.innerHTML = `
+            <td><span class="td-time">${h.heure}</span></td>
+            <td><span class="td-time">${h.date}</span></td>
+            <td><span class="${h.action === 'AJOUT' ? 'tag-ajout' : 'tag-supp'}">${h.action}</span></td>
+            <td>${h.nom}</td>
+            <td><span class="td-filiere">${h.filiere}</span></td>
+        `;
+        tbody.appendChild(tr);
+    });
+}
+
+async function ajouterEtudiant() {
+    const nom    = document.getElementById('nom').value.trim();
+    const prenom = document.getElementById('prenom').value.trim();
+    const filiere= document.getElementById('filiere').value;
+    if (!nom || !prenom) { alert('Remplis le nom et le prénom !'); return; }
+    const res = await fetch('/api/etudiants', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ nom, prenom, filiere })
+    });
+    if (res.ok) {
+        document.getElementById('nom').value    = '';
+        document.getElementById('prenom').value = '';
+        const toast = document.getElementById('toast');
+        toast.classList.add('show');
+        setTimeout(() => toast.classList.remove('show'), 3000);
+        addNotification('AJOUT', `${prenom} ${nom}`, filiere);
+        chargerEtudiants();
+        chargerHistorique();
+    }
+}
+
+async function supprimerEtudiant(id, btn, nom, filiere) {
+    btn.textContent = '...'; btn.disabled = true;
+    const res = await fetch('/api/etudiants/' + id, { method: 'DELETE' });
+    if (res.ok) {
+        addNotification('SUPPRESSION', nom, filiere);
+        chargerEtudiants();
+        chargerHistorique();
+    } else {
+        btn.textContent = 'Supprimer'; btn.disabled = false;
+    }
+}
+
+chargerEtudiants();
+chargerHistorique();
+setInterval(() => { chargerEtudiants(); chargerHistorique(); }, 5000);
+</script>
+</body>
+</html>
